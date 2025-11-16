@@ -1,0 +1,131 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>宠物猫小游戏 - 点击让猫猫移动</title>
+  <style>
+    :root { --cat-size: 84px; --speed: 800; }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", Arial, sans-serif; }
+
+    .playground {
+      position: relative;
+      width: 100vw; height: 100vh;
+      overflow: hidden;
+      cursor: pointer;
+      background: radial-gradient(1200px 800px at 20% 10%, #fefefe, #f3f7ff 35%, #e7f0ff 65%, #dce7ff);
+      background-attachment: fixed;
+    }
+
+    .hud {
+      position: absolute; left: 16px; top: 12px; z-index: 10;
+      color: #1c2a39; background: rgba(255,255,255,.6);
+      backdrop-filter: blur(4px);
+      padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(0,0,0,.06);
+      font-size: 14px; line-height: 1.4;
+      user-select: none; pointer-events: none;
+      box-shadow: 0 6px 14px rgba(0,0,0,.06);
+    }
+
+    #cat {
+      position: absolute; left: 0; top: 0;
+      width: var(--cat-size); height: var(--cat-size);
+      transform: translate(var(--x, 0px), var(--y, 0px)) scaleX(var(--face, 1));
+      transition: transform var(--t, .4s) cubic-bezier(.25,.8,.25,1);
+      will-change: transform;
+      display: grid; place-items: center;
+      user-select: none; pointer-events: none; /* 点击穿透 */
+      filter: drop-shadow(0 8px 10px rgba(0,0,0,.18));
+    }
+
+    /* 用 emoji 作为猫，简单可爱、无需外部图片 */
+    #cat .emoji { font-size: 64px; transform: translateY(-2px); }
+
+    /* 移动时做一个轻微弹跳的动效 */
+    #cat.moving { animation: bounce .35s ease-in-out infinite alternate; }
+    @keyframes bounce { from { transform: translate(var(--x,0), var(--y,0)) scaleX(var(--face,1)) translateY(0); } to { transform: translate(var(--x,0), var(--y,0)) scaleX(var(--face,1)) translateY(-6px); } }
+
+    /* 安全边距提示（可选）*/
+    .edge-hint { position: absolute; inset: 8px; border-radius: 16px; border: 1px dashed rgba(28,42,57,.12); pointer-events: none; }
+  </style>
+</head>
+<body>
+  <div class="playground" id="playground">
+    <div class="hud">提示：点击任意位置，猫猫会跑过去～</div>
+    <div class="edge-hint" aria-hidden="true"></div>
+    <div id="cat" aria-label="小猫" role="img">
+      <div class="emoji">🐱</div>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      const pg = document.getElementById('playground');
+      const cat = document.getElementById('cat');
+      const size = parseFloat(getComputedStyle(cat).width);
+
+      let pos = { x: 0, y: 0 };
+
+      function clamp(n, min, max){ return Math.max(min, Math.min(max, n)); }
+
+      function setCat(x, y, duration){
+        cat.style.setProperty('--x', x + 'px');
+        cat.style.setProperty('--y', y + 'px');
+        cat.style.setProperty('--t', (duration || 0.4) + 's');
+      }
+
+      function centerCat(){
+        const r = pg.getBoundingClientRect();
+        pos.x = (r.width - size) / 2;
+        pos.y = (r.height - size) / 2;
+        setCat(pos.x, pos.y, 0);
+      }
+
+      // 初始居中
+      centerCat();
+
+      // 点击移动
+      pg.addEventListener('click', (e) => {
+        const r = pg.getBoundingClientRect();
+        const targetX = clamp(e.clientX - r.left - size/2, 0, r.width - size);
+        const targetY = clamp(e.clientY - r.top  - size/2,  0, r.height - size);
+
+        const dx = targetX - pos.x;
+        const dy = targetY - pos.y;
+        const dist = Math.hypot(dx, dy);
+
+        // 速度：--speed 像素/秒（可在 :root 调整）
+        const speed = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--speed')) || 800;
+        const dur = Math.max(0.18, dist / speed);
+
+        // 面朝方向
+        const face = dx >= 0 ? 1 : -1;
+        cat.style.setProperty('--face', face);
+
+        // 移动动画
+        cat.classList.add('moving');
+        setCat(targetX, targetY, dur);
+
+        // 记录新位置
+        pos.x = targetX; pos.y = targetY;
+
+        // 结束后移除弹跳
+        clearTimeout(cat._timer);
+        cat._timer = setTimeout(() => {
+          cat.classList.remove('moving');
+        }, dur * 1000 + 30);
+      });
+
+      // 窗口尺寸变化时，尽量让猫保持在可见区域
+      window.addEventListener('resize', () => {
+        const r = pg.getBoundingClientRect();
+        pos.x = clamp(pos.x, 0, r.width - size);
+        pos.y = clamp(pos.y, 0, r.height - size);
+        setCat(pos.x, pos.y, 0);
+      });
+    })();
+  </script>
+</body>
+</html>
